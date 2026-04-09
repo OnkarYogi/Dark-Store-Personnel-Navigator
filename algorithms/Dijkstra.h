@@ -1,20 +1,22 @@
 #pragma once
-// ============================================================
-//  algorithms/Dijkstra.h
-//  Single-source shortest paths on a non-negative weighted graph.
-// ============================================================
 #include <vector>
 #include "../models/Graph.h"
 
-struct DijkstraResult {
-    std::vector<double> dist;   // dist[v]   = shortest distance src -> v
-    std::vector<int>    parent; // parent[v] = predecessor on shortest path
+// Stores the result of running Dijkstra from one source node
+class DijkstraResult {
+public:
+    std::vector<double> dist;   // shortest distance to each node
+    std::vector<int> parent;    // previous node on shortest path
+
+    DijkstraResult() {}
 };
 
-// Run Dijkstra from `source` on graph `g`.
-DijkstraResult dijkstra(const Graph& g, int source);
+// Runs Dijkstra's shortest path algorithm on a Graph
+class Dijkstra {
+public:
+    // Run from a given source node
+    DijkstraResult run(const Graph& g, int source);
 
-// Reconstruct node sequence from src to dst using parent array.
-// Returns empty vector if dst is unreachable.
-std::vector<int> reconstructPath(const std::vector<int>& parent,
-                                  int src, int dst);
+    // Rebuild the path from src to dst using parent array
+    std::vector<int> getPath(const std::vector<int>& parent, int src, int dst);
+};

@@ -1,23 +1,41 @@
 #pragma once
-// ============================================================
-//  models/Graph.h
-//  Weighted undirected graph stored as adjacency list.
-//  Shared by Dijkstra, TSP, and DeliveryPlanner.
-// ============================================================
 #include <vector>
 #include <string>
 
-// A single directed half-edge (graph is undirected, so
-// both directions are stored in adjList).
-struct Edge {
-    int    to;
-    double baseWeight;  // km
+// Represents one road connection between two areas
+class Edge {
+public:
+    int to;
+    double baseWeight; // distance in km
+
+    Edge(int t, double w) {
+        to = t;
+        baseWeight = w;
+    }
 };
 
-struct Graph {
-    std::string                    cityName;
-    int                            sourceNode;   // dark-store hub index
-    int                            numNodes;
-    std::vector<std::string>       nodeNames;
+// Represents the entire city road network
+class Graph {
+public:
+    std::string cityName;
+    int sourceNode;   // index of the dark store hub
+    int numNodes;
+    std::vector<std::string> nodeNames;
     std::vector<std::vector<Edge>> adjList;
+
+    Graph() {
+        sourceNode = 0;
+        numNodes = 0;
+    }
+
+    // Adds an undirected road between two nodes
+    void addEdge(int u, int v, double w) {
+        adjList[u].push_back(Edge(v, w));
+        adjList[v].push_back(Edge(u, w));
+    }
+
+    void init(int n) {
+        numNodes = n;
+        adjList.resize(n);
+    }
 };

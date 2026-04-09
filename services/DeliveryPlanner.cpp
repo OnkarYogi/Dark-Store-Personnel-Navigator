@@ -1,88 +1,90 @@
-// ============================================================
-//  services/DeliveryPlanner.cpp
-// ============================================================
 #include "DeliveryPlanner.h"
 #include "../algorithms/Knapsack.h"
 #include "../algorithms/Dijkstra.h"
 #include "../algorithms/TSP.h"
-#include <algorithm>
+
+const double DeliveryPlanner::BASE_RATE = 10.0; // Rs. per km
 
 DeliveryPlanner::DeliveryPlanner(const Graph& city, const Vehicle& vehicle)
     : city_(city), vehicle_(vehicle) {}
 
-// ── collectDeliveryNodes ─────────────────────────────────────
-std::vector<int> DeliveryPlanner::collectDeliveryNodes(
-    const std::vector<Order>& loaded) const
+// ── Get unique delivery nodes ─────────────────────────────────
+std::vector<int> DeliveryPlanner::getDeliveryNodes(
+    const std::vector<Order>& loaded)
 {
     std::vector<int> nodes;
-    for (const Order& o : loaded) {
-        if (o.nodeId == city_.sourceNode) continue; // hub is always index 0
-        bool exists = false;
-        for (int n : nodes)
-            if (n == o.nodeId) { exists = true; break; }
-        if (!exists) nodes.push_back(o.nodeId);
+    for (int i = 0; i < (int)loaded.size(); i++) {
+        int id = loaded[i].nodeId;
+        if (id == city_.sourceNode) continue;
+
+        bool found = false;
+        for (int j = 0; j < (int)nodes.size(); j++) {
+            if (nodes[j] == id) { found = true; break; }
+        }
+        if (!found) nodes.push_back(id);
     }
     return nodes;
 }
 
-// ── buildDistMatrix ──────────────────────────────────────────
-// nodes[0] = sourceNode, nodes[1..] = delivery nodes.
-// Runs Dijkstra once per node to fill the NxN matrix.
+// ── Build pairwise distance matrix ───────────────────────────
+// nodes[0] is always the hub; nodes[1..] are delivery stops
 std::vector<std::vector<double>> DeliveryPlanner::buildDistMatrix(
-    const std::vector<int>& nodes) const
+    const std::vector<int>& nodes)
 {
-    int k = static_cast<int>(nodes.size());
+    int k = (int)nodes.size();
     std::vector<std::vector<double>> matrix(k, std::vector<double>(k, 0.0));
 
-    for (int i = 0; i < k; ++i) {
-        DijkstraResult dr = dijkstra(city_, nodes[i]);
-        for (int j = 0; j < k; ++j)
+    Dijkstra dijk;
+    for (int i = 0; i < k; i++) {
+        DijkstraResult dr = dijk.run(city_, nodes[i]);
+        for (int j = 0; j < k; j++)
             matrix[i][j] = dr.dist[nodes[j]];
     }
     return matrix;
 }
 
-// ── planTrip ─────────────────────────────────────────────────
+// ── Plan one full trip ────────────────────────────────────────
 TripResult DeliveryPlanner::planTrip(std::vector<Order>& orders,
-                                     int tripNumber)
+                                      int tripNumber)
 {
     TripResult result;
     result.tripNumber = tripNumber;
 
-    // ── Step 1: Knapsack ─────────────────────────────────────
-    runKnapsack(orders, vehicle_.capacity, result.loaded, result.deferred);
-    orders = result.deferred; // update caller's list immediately
+    // Step 1: Knapsack – decide which orders go this trip
+    Knapsack knap;
+    knap.solve(orders, vehicle_.capacity, result.loaded, result.deferred);
+    orders = result.deferred;
 
-    // ── Step 2: Collect unique delivery nodes ─────────────────
-    std::vector<int> deliveryNodes = collectDeliveryNodes(result.loaded);
+    // Step 2: Collect unique delivery node IDs
+    std::vector<int> deliveryNodes = getDeliveryNodes(result.loaded);
 
-    // Build ordered node list: source is always index 0
+    // Build node list: hub first, then delivery stops
     std::vector<int> nodes;
     nodes.push_back(city_.sourceNode);
-    for (int n : deliveryNodes) nodes.push_back(n);
+    for (int i = 0; i < (int)deliveryNodes.size(); i++)
+        nodes.push_back(deliveryNodes[i]);
 
-    // ── Step 3: Build pairwise distance matrix ────────────────
+    // Step 3: Build shortest-path distance matrix
     std::vector<std::vector<double>> distMatrix = buildDistMatrix(nodes);
 
-    // ── Step 4: Solve TSP ─────────────────────────────────────
-    TSPResult tsp = solveTSP(distMatrix, 0);
+    // Step 4: Solve TSP to find best visit order
+    TSP tsp;
+    TSPResult tspRes = tsp.solve(distMatrix, 0);
 
-    // ── Step 5: Map TSP indices back to graph node IDs ────────
+    // Step 5: Convert TSP matrix indices back to real graph node IDs
     result.routeNodeIds.clear();
-    for (int idx : tsp.tour)
-        result.routeNodeIds.push_back(nodes[idx]);
+    for (int i = 0; i < (int)tspRes.tour.size(); i++)
+        result.routeNodeIds.push_back(nodes[tspRes.tour[i]]);
 
-    // ── Step 6: Fill segment distances ───────────────────────
+    // Step 6: Fill per-hop distances
     result.segmentDists.clear();
-    int routeLen = static_cast<int>(result.routeNodeIds.size());
-    for (int i = 0; i + 1 < routeLen; ++i) {
-        // tsp.tour[i] and tsp.tour[i+1] are matrix indices
-        result.segmentDists.push_back(distMatrix[tsp.tour[i]][tsp.tour[i + 1]]);
-    }
+    for (int i = 0; i + 1 < (int)tspRes.tour.size(); i++)
+        result.segmentDists.push_back(
+            distMatrix[tspRes.tour[i]][tspRes.tour[i + 1]]);
 
-    // ── Step 7: Compute cost ──────────────────────────────────
-    result.totalDistance = tsp.totalDist;
-    result.totalCost     = tsp.totalDist * vehicle_.multiplier * BASE_RATE;
+    // Step 7: Compute totals
+    result.totalDistance = tspRes.totalDist;
+    result.totalCost = tspRes.totalDist * vehicle_.multiplier * BASE_RATE;
 
     return result;
 }

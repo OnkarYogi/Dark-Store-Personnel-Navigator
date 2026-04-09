@@ -1,13 +1,24 @@
 #pragma once
-// ============================================================
-//  models/Order.h
-//  A single customer delivery order.
-// ============================================================
 #include <string>
 
-struct Order {
-    std::string itemName;  // "Item 1", "Item 2", …
-    double      weight;    // kg
-    int         profit;    // Rs.
-    int         nodeId;    // delivery destination (graph node index)
+// Represents one customer delivery order
+class Order {
+public:
+    std::string itemName;
+    double weight;   // in kg
+    int profit;      // in Rs.
+    int nodeId;      // which area this order is delivered to
+
+    Order() {
+        weight = 0.0;
+        profit = 0;
+        nodeId = 0;
+    }
+
+    Order(std::string name, double w, int p, int node) {
+        itemName = name;
+        weight = w;
+        profit = p;
+        nodeId = node;
+    }
 };

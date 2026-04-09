@@ -1,79 +1,75 @@
-// ============================================================
-//  algorithms/TSP.cpp
-//
-//  Step 1 - Nearest Neighbour: greedy tour construction.
-//  Step 2 - 2-opt: swap pairs of edges if it shortens the tour.
-// ============================================================
 #include "TSP.h"
 #include <algorithm>
 #include <limits>
 
-static const double INF = std::numeric_limits<double>::infinity();
-
-// ── Nearest Neighbour heuristic ─────────────────────────────
-static std::vector<int> nearestNeighbour(
+// ── Nearest Neighbour ─────────────────────────────────────────
+// Start at hub, always go to the closest unvisited node next
+std::vector<int> TSP::nearestNeighbour(
     const std::vector<std::vector<double>>& dist, int startIdx)
 {
-    int n = static_cast<int>(dist.size());
+    int n = (int)dist.size();
+    double INF = std::numeric_limits<double>::infinity();
+
     std::vector<bool> visited(n, false);
-    std::vector<int>  tour;
-    tour.reserve(n);
+    std::vector<int> tour;
 
     int current = startIdx;
     tour.push_back(current);
     visited[current] = true;
 
-    for (int step = 1; step < n; ++step) {
-        double bestD    = INF;
-        int    bestNext = -1;
-        for (int j = 0; j < n; ++j) {
-            if (!visited[j] && dist[current][j] < bestD) {
-                bestD    = dist[current][j];
+    for (int step = 1; step < n; step++) {
+        double bestDist = INF;
+        int bestNext = -1;
+
+        for (int j = 0; j < n; j++) {
+            if (!visited[j] && dist[current][j] < bestDist) {
+                bestDist = dist[current][j];
                 bestNext = j;
             }
         }
-        if (bestNext == -1) break; // disconnected graph guard
+
+        if (bestNext == -1) break; // safety check
         tour.push_back(bestNext);
         visited[bestNext] = true;
         current = bestNext;
     }
-    return tour; // length = n, no closing element yet
+
+    return tour;
 }
 
-// ── Circuit distance (includes return to start) ──────────────
-static double circuitDist(const std::vector<int>& tour,
-                           const std::vector<std::vector<double>>& dist)
+// ── Circuit Distance ──────────────────────────────────────────
+double TSP::circuitDist(const std::vector<int>& tour,
+                         const std::vector<std::vector<double>>& dist)
 {
     double total = 0.0;
-    int    n     = static_cast<int>(tour.size());
-    for (int i = 0; i < n - 1; ++i)
+    int n = (int)tour.size();
+    for (int i = 0; i < n - 1; i++)
         total += dist[tour[i]][tour[i + 1]];
-    total += dist[tour[n - 1]][tour[0]]; // closing leg
+    total += dist[tour[n - 1]][tour[0]]; // return to start
     return total;
 }
 
-// ── 2-opt improvement ────────────────────────────────────────
-// For each pair of non-adjacent edges, try reversing the
-// segment between them. Accept if the circuit shortens.
-static void twoOpt(std::vector<int>& tour,
-                   const std::vector<std::vector<double>>& dist)
+// ── 2-opt Improvement ─────────────────────────────────────────
+// Try reversing every possible segment; keep it if it's shorter
+void TSP::twoOpt(std::vector<int>& tour,
+                  const std::vector<std::vector<double>>& dist)
 {
-    int  n        = static_cast<int>(tour.size());
+    int n = (int)tour.size();
     bool improved = true;
 
     while (improved) {
         improved = false;
-        for (int i = 0; i < n - 1; ++i) {
-            for (int j = i + 2; j < n; ++j) {
-                if (i == 0 && j == n - 1) continue; // same edge, skip
+        for (int i = 0; i < n - 1; i++) {
+            for (int j = i + 2; j < n; j++) {
+                if (i == 0 && j == n - 1) continue;
 
-                int a = tour[i],         b = tour[i + 1];
-                int c = tour[j],         d = tour[(j + 1) % n];
+                int a = tour[i],     b = tour[i + 1];
+                int c = tour[j],     d = tour[(j + 1) % n];
 
-                double removed = dist[a][b] + dist[c][d];
-                double added   = dist[a][c] + dist[b][d];
+                double before = dist[a][b] + dist[c][d];
+                double after  = dist[a][c] + dist[b][d];
 
-                if (added < removed - 1e-9) {
+                if (after < before - 1e-9) {
                     std::reverse(tour.begin() + i + 1,
                                  tour.begin() + j + 1);
                     improved = true;
@@ -83,19 +79,28 @@ static void twoOpt(std::vector<int>& tour,
     }
 }
 
-// ── Public entry point ───────────────────────────────────────
-TSPResult solveTSP(const std::vector<std::vector<double>>& dist,
-                   int startIdx)
+// ── Main Solve Function ───────────────────────────────────────
+TSPResult TSP::solve(const std::vector<std::vector<double>>& dist,
+                      int startIdx)
 {
-    if (dist.size() <= 1) {
-        return {{startIdx, startIdx}, 0.0};
+    TSPResult result;
+
+    if ((int)dist.size() <= 1) {
+        result.tour = {startIdx, startIdx};
+        result.totalDist = 0.0;
+        return result;
     }
 
+    // Step 1: Build initial tour using Nearest Neighbour
     std::vector<int> tour = nearestNeighbour(dist, startIdx);
+
+    // Step 2: Improve it using 2-opt
     twoOpt(tour, dist);
 
-    double total = circuitDist(tour, dist);
-    tour.push_back(tour[0]); // close the circuit for display
+    // Record final distance and close the circuit
+    result.totalDist = circuitDist(tour, dist);
+    tour.push_back(tour[0]); // add return to hub
+    result.tour = tour;
 
-    return {tour, total};
+    return result;
 }

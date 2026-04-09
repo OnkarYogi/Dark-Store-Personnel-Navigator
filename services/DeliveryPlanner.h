@@ -1,48 +1,46 @@
 #pragma once
-// ============================================================
-//  services/DeliveryPlanner.h
-//  Orchestrates: Knapsack -> Dijkstra -> TSP -> TripResult
-// ============================================================
 #include <vector>
 #include "../models/Graph.h"
 #include "../models/Vehicle.h"
 #include "../models/Order.h"
 
-struct TripResult {
-    int                 tripNumber;
-    std::vector<Order>  loaded;          // dispatched this trip
-    std::vector<Order>  deferred;        // pushed to next trip
+// Holds everything about one delivery trip
+class TripResult {
+public:
+    int tripNumber;
+    std::vector<Order> loaded;           // orders dispatched this trip
+    std::vector<Order> deferred;         // orders for next trip
+    std::vector<int> routeNodeIds;       // actual graph nodes visited
+    std::vector<double> segmentDists;    // distance of each hop
+    double totalDistance;                // full trip in km
+    double totalCost;                    // in Rs.
 
-    // Route as actual graph node IDs, first == last == sourceNode
-    std::vector<int>    routeNodeIds;
-    // Distance of each hop: segmentDists[i] = dist(route[i] -> route[i+1])
-    std::vector<double> segmentDists;
-
-    double totalDistance; // km, full circuit
-    double totalCost;     // Rs.
+    TripResult() {
+        tripNumber    = 1;
+        totalDistance = 0.0;
+        totalCost     = 0.0;
+    }
 };
 
+// Runs the full pipeline for each trip:
+//   Knapsack -> Dijkstra -> TSP -> TripResult
 class DeliveryPlanner {
 public:
-    static constexpr double BASE_RATE = 10.0; // Rs. per km before multiplier
+    static const double BASE_RATE; // Rs. per km (base rate before multiplier)
 
     DeliveryPlanner(const Graph& city, const Vehicle& vehicle);
 
-    // Plan one trip. `orders` is modified in-place:
-    // after the call it contains only the deferred orders.
+    // Plans one trip and updates orders to only hold deferred items
     TripResult planTrip(std::vector<Order>& orders, int tripNumber);
 
 private:
-    const Graph&   city_;
+    const Graph& city_;
     const Vehicle& vehicle_;
 
-    // Run Dijkstra from every node in `nodes` and build
-    // the NxN pairwise shortest-distance matrix.
+    // Build NxN distance matrix for given nodes using Dijkstra
     std::vector<std::vector<double>> buildDistMatrix(
-        const std::vector<int>& nodes) const;
+        const std::vector<int>& nodes);
 
-    // Collect unique delivery node IDs from loaded orders,
-    // excluding sourceNode (always position 0 in the matrix).
-    std::vector<int> collectDeliveryNodes(
-        const std::vector<Order>& loaded) const;
+    // Get unique delivery node IDs from loaded orders
+    std::vector<int> getDeliveryNodes(const std::vector<Order>& loaded);
 };
