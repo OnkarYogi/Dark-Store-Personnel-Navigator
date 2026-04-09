@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build cpp",
+      "type": "shell",
+      "command": "C:\\GCC\\bin\\g++.exe",
+      "args": [
+        "-std=c++17",
+        "main.cpp",
+        "data/CityData.cpp",
+        "algorithms/Knapsack.cpp",
+        "algorithms/Dijkstra.cpp",
+        "algorithms/TSP.cpp",
+        "services/DeliveryPlanner.cpp",
+        "utils/Display.cpp",
+        "utils/InputHandler.cpp",
+        "-o",
+        "main.exe"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}
